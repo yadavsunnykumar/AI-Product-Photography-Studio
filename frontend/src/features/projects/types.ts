@@ -1,3 +1,5 @@
+import type { UploadedImage } from '@/features/uploads/types'
+
 export const CATEGORIES = [
   { value: 'clothing', label: 'Clothing' },
   { value: 'jewellery', label: 'Jewellery' },
@@ -13,6 +15,10 @@ export interface Project {
   description: string | null
   created_at: string
   updated_at: string
+}
+
+export interface ProjectDetail extends Project {
+  uploaded_images: UploadedImage[]
 }
 
 export interface CreateProjectRequest {

@@ -1,4 +1,5 @@
 import { FolderOpen, Sparkles, Upload, type LucideIcon } from 'lucide-react'
+import { Link } from 'react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
@@ -62,7 +63,11 @@ export function DashboardPage() {
                 ) : (
                   <ul className="divide-y">
                     {data.recent_projects.map((p) => (
-                      <li key={p.id} className="flex items-center justify-between gap-3 py-3">
+                      <li key={p.id}>
+                        <Link
+                          to={`/projects/${p.id}`}
+                          className="flex items-center justify-between gap-3 rounded-lg py-3 hover:bg-muted"
+                        >
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">{p.name}</p>
                           <p className="text-xs text-muted-foreground">
@@ -72,6 +77,7 @@ export function DashboardPage() {
                         <time className="shrink-0 text-xs text-muted-foreground">
                           {formatDate(p.created_at)}
                         </time>
+                        </Link>
                       </li>
                     ))}
                   </ul>

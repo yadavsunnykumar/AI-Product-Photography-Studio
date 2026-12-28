@@ -5,16 +5,16 @@
                              services     business rules, transactions
                              repositories queries, always scoped to the owner
                              models       SQLAlchemy ──▶ PostgreSQL
-                             (Phase 2)    storage adapter ──▶ object storage
+                             storage      adapter ──▶ local disk (S3-compatible later)
                              (Phase 3)    ai/ providers ──▶ OpenAI, others
 
 ## Folders
 
-    backend/app/{api,services,repositories,models,schemas,core}
+    backend/app/{api,services,repositories,models,schemas,core,storage}
     backend/alembic/     migrations
     backend/tests/
     frontend/src/app/            router, layout, query client
-    frontend/src/features/       auth, dashboard, projects
+    frontend/src/features/       auth, dashboard, projects, uploads
     frontend/src/components/ui/  shadcn-style primitives
     frontend/src/lib/            API client, helpers
 
@@ -34,10 +34,17 @@ constraints, which are easier to extend than PostgreSQL enum types.
 | In-memory rate limiting by client IP | No extra service | More than one process, or behind a proxy (set trusted forwarded headers, use Redis) |
 | Vite proxy in development | Same-origin calls; CORS only matters in deployment | Deployment (Phase 6) |
 
+## Uploads
+
+`uploaded_images.storage_url` holds a storage key, not a public URL. Files are served only
+through the authorised content endpoint. Images are validated by decoding them; the original
+bytes are stored unchanged. Request bodies are size-limited before multipart parsing.
+
 ## For later phases
 
-- Phase 2: `storage_url` holds a storage key behind a storage adapter (local disk first,
-  S3-compatible later). Images are served through authorised endpoints or signed URLs.
-- Phase 2: deleting a project must also delete its stored files; database cascades do not.
+- Phase 3: originals keep their EXIF data, which can include GPS location. Strip it (after
+  applying the rotation) before sending an image to an AI provider or publishing a result.
+- Phase 3 and 5: deleting an upload or project cascades to `generated_images` rows; their
+  stored files must be deleted explicitly.
 - Phase 3: generation runs in the background and the client polls its status. Each provider
   adapter declares what it supports (reference images, masks, output count).

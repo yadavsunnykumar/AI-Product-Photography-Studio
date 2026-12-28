@@ -1,7 +1,7 @@
 # AI Product Photography Studio
 
-Turns mobile product photos into catalogue images. **Current state: Phase 1 (foundation).**
-No image upload or AI generation yet.
+Turns mobile product photos into catalogue images. **Current state: Phase 2 (uploads).**
+No AI generation yet.
 
 ## Requirements
 
@@ -29,11 +29,14 @@ Without Docker (macOS, Homebrew):
 
     cd backend
     python3 -m venv .venv && source .venv/bin/activate
-    pip install -r requirements-dev.txt
+    python -m pip install -r requirements-dev.txt
     cp .env.example .env
     python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # paste into JWT_SECRET in .env
-    alembic upgrade head
-    uvicorn app.main:app --reload --port 8000
+    python -m alembic upgrade head
+    python -m uvicorn app.main:app --reload --port 8000
+
+`python -m` makes sure the tools come from the active virtual environment.
+Uploaded originals are stored in `backend/storage/` (`STORAGE_DIR`, `MAX_UPLOAD_MB` in `.env`).
 
 API docs: http://localhost:8000/docs
 
@@ -45,6 +48,9 @@ API docs: http://localhost:8000/docs
 
 Open http://localhost:5173 and create an account.
 
+To try the camera from a phone on the same trusted Wi-Fi, run `npm run dev -- --host` and open
+the "Network" address it prints.
+
 ## Test
 
     cd backend && source .venv/bin/activate && pytest     # needs the studio_test database
@@ -55,7 +61,7 @@ The backend tests drop and recreate tables in `TEST_DATABASE_URL`; its name must
 ## Phases
 
 - [x] 1. Foundation (plus authentication and project creation)
-- [ ] 2. Upload management
+- [x] 2. Upload management
 - [ ] 3. AI integration
 - [ ] 4. Photography studio
 - [ ] 5. Project management

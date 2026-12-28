@@ -1,7 +1,10 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -15,6 +18,13 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     rate_limit_enabled: bool = True
     log_level: str = "INFO"
+    storage_dir: Path = BACKEND_DIR / "storage"
+    max_upload_mb: int = 10
+    max_image_pixels: int = 50_000_000
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
 
     @property
     def cors_origin_list(self) -> list[str]:

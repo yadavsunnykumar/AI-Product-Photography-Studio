@@ -16,6 +16,10 @@ class ProjectRepository:
         self.db.flush()
         return project
 
+    def get_for_user(self, project_id: UUID, user_id: UUID) -> Project | None:
+        stmt = select(Project).where(Project.id == project_id, Project.user_id == user_id)
+        return self.db.scalar(stmt)
+
     def count_for_user(self, user_id: UUID) -> int:
         stmt = select(func.count()).select_from(Project).where(Project.user_id == user_id)
         return self.db.scalar(stmt) or 0

@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.v1.router import api_router
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import get_settings
 from app.core.exceptions import error_response, register_exception_handlers
 from app.core.logging import configure_logging
@@ -31,6 +32,8 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.include_router(api_router)
 
+    # 1 MB of headroom for the multipart envelope around the file.
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_upload_bytes + 1024 * 1024)
     # Middleware added last runs first, so CORS headers are also set on 429 and 500 responses.
     app.add_middleware(SlowAPIMiddleware)
 

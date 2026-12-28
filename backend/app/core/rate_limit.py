@@ -10,3 +10,4 @@ limiter = Limiter(
     enabled=get_settings().rate_limit_enabled,
 )
 AUTH_LIMIT = "10/minute"
+UPLOAD_LIMIT = "30/minute"

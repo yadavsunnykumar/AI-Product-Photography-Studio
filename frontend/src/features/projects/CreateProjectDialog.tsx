@@ -4,6 +4,7 @@ import { Plus, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form-field'
 import { fieldClasses, Input } from '@/components/ui/input'
@@ -17,6 +18,7 @@ import { CATEGORIES } from './types'
 export function CreateProjectDialog() {
   const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const {
     register,
     handleSubmit,
@@ -29,9 +31,10 @@ export function CreateProjectDialog() {
   const create = useMutation({
     mutationFn: (values: ProjectValues) =>
       projectService.create({ ...values, description: values.description.trim() || null }),
-    onSuccess: async () => {
+    onSuccess: async (project) => {
       await queryClient.invalidateQueries({ queryKey: dashboardKey })
       onOpenChange(false)
+      await navigate(`/projects/${project.id}`)
     },
   })
 

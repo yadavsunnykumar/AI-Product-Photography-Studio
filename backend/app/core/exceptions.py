@@ -28,6 +28,21 @@ class ConflictError(AppError):
     code = "conflict"
 
 
+class NotFoundError(AppError):
+    status_code = 404
+    code = "not_found"
+
+
+class InvalidImageError(AppError):
+    status_code = 422
+    code = "invalid_image"
+
+
+class FileTooLargeError(AppError):
+    status_code = 413
+    code = "file_too_large"
+
+
 def error_response(
     status_code: int,
     code: str,
@@ -59,7 +74,8 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(HTTPException)
     async def http_error(_: Request, exc: HTTPException):
-        code = "not_found" if exc.status_code == 404 else "http_error"
+        codes = {404: "not_found", 413: "file_too_large"}
+        code = codes.get(exc.status_code, "http_error")
         return error_response(exc.status_code, code, str(exc.detail), headers=exc.headers)
 
     # Must stay a sync function: SlowAPIMiddleware ignores async handlers.

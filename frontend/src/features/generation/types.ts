@@ -108,3 +108,11 @@ export interface CreateGenerationRequest {
   background?: string
   lighting?: string
 }
+
+export interface Page<T> {
+  items: T[]
+  total: number
+}
+
+export type GalleryItem = Generation & { project_name: string }
+export type GalleryQuery = Record<string, string>

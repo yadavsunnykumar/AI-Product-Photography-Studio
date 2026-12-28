@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { Check, Download, ZoomIn, ZoomOut } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useState, type ReactNode } from 'react'
@@ -9,7 +9,7 @@ import { errorMessage } from '@/lib/api-client'
 import { useImageUrl } from '@/lib/use-image-url'
 import { generationService } from './generation-service'
 import type { Generation } from './types'
-import { generationsKey } from './use-generations'
+import { useRefreshResults } from './use-generations'
 
 const CHECKS = [
   'Colours match the original',
@@ -47,13 +47,12 @@ function Original({ imageId, zoom }: { imageId: string; zoom: number }) {
 }
 
 function Approval({ generation }: { generation: Generation }) {
-  const queryClient = useQueryClient()
+  const refresh = useRefreshResults(generation.project_id)
   const [ticked, setTicked] = useState<string[]>([])
   const approve = useMutation({
     mutationFn: (approved: boolean) => generationService.setApproval(generation.id, approved),
     onSuccess: () => setTicked([]),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: generationsKey(generation.project_id) }),
+    onSettled: refresh,
   })
   const download = useMutation({
     mutationFn: async (format: 'png' | 'jpg') => {

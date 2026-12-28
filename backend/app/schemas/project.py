@@ -27,5 +27,24 @@ class ProjectOut(BaseModel):
     updated_at: datetime
 
 
+class ProjectUpdate(BaseModel):
+    """Category is fixed, because product types and prompts depend on it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: ProjectName
+    description: str | None = Field(default=None, max_length=2000)
+
+
+class ProjectListItem(ProjectOut):
+    image_count: int
+    generated_count: int
+
+
+class ProjectPage(BaseModel):
+    items: list[ProjectListItem]
+    total: int
+
+
 class ProjectDetail(ProjectOut):
     uploaded_images: list[UploadedImageOut]

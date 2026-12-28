@@ -112,3 +112,11 @@ def download_generation(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.delete("/{generation_id}", status_code=204)
+def delete_generation(
+    generation_id: UUID, user: CurrentUser, db: DbSession, storage: StorageDep
+) -> Response:
+    GenerationService(db, storage).delete(user.id, generation_id)
+    return Response(status_code=204)

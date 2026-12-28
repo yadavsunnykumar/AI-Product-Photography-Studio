@@ -29,3 +29,16 @@ export function useGenerations(projectId: string) {
 
   return query
 }
+
+export const galleryKey = ['gallery'] as const
+
+/** After any change to a result, refresh every view that shows it. */
+export function useRefreshResults(projectId: string) {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all(
+      [generationsKey(projectId), galleryKey, dashboardKey, ['projects']].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    )
+}

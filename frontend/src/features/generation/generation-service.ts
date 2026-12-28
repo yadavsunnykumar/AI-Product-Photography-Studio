@@ -1,5 +1,11 @@
 import { api, type Envelope } from '@/lib/api-client'
-import type { CreateGenerationRequest, Generation } from './types'
+import type {
+  CreateGenerationRequest,
+  GalleryItem,
+  GalleryQuery,
+  Generation,
+  Page,
+} from './types'
 
 export const generationService = {
   create: async (body: CreateGenerationRequest) =>
@@ -23,6 +29,12 @@ export const generationService = {
         timeout: 60_000,
       })
     ).data,
+  remove: async (id: string) => {
+    await api.delete(`/generation/${id}`)
+  },
+  gallery: async (params: GalleryQuery) =>
+    (await api.get<Envelope<Page<GalleryItem>>>(`/gallery?${new URLSearchParams(params)}`)).data
+      .data,
   content: async (id: string) =>
     (await api.get<Blob>(`/generation/${id}/content`, { responseType: 'blob', timeout: 60_000 }))
       .data,

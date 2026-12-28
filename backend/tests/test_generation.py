@@ -285,3 +285,59 @@ def test_failed_images_cannot_be_approved(client, provider, source):
     generation_id = generate(client, headers, image_id).json()["data"][0]["id"]
     response = client.post(f"/api/v1/generation/{generation_id}/approval", headers=headers)
     assert response.status_code == 409
+
+
+def test_project_list_edit_and_delete(client, provider, source, make_user):
+    headers, project_id, image_id = source
+    generate(client, headers, image_id)
+    url = f"/api/v1/projects/{project_id}"
+    other = make_user("meera@example.com")
+
+    page = client.get("/api/v1/projects", headers=headers).json()["data"]
+    assert page["total"] == 1
+    assert (page["items"][0]["image_count"], page["items"][0]["generated_count"]) == (1, 1)
+    assert client.get("/api/v1/projects", headers=other).json()["data"]["total"] == 0
+    assert client.get("/api/v1/projects?search=%25", headers=headers).json()["data"]["total"] == 0
+
+    assert client.patch(url, headers=other, json={"name": "x"}).status_code == 404
+    renamed = client.patch(url, headers=headers, json={"name": "New name"})
+    assert renamed.json()["data"]["name"] == "New name"
+
+    uploads_before, generated_before = len(stored("uploads")), len(stored("generated"))
+    assert client.delete(url, headers=other).status_code == 404
+    assert client.delete(url, headers=headers).status_code == 204
+    assert len(stored("uploads")) == uploads_before - 1
+    assert len(stored("generated")) == generated_before - 1
+    assert client.get(url, headers=headers).status_code == 404
+
+
+def test_gallery_filters_and_delete(client, db, provider, source, make_user):
+    headers, project_id, image_id = source
+    generation_id = generate(client, headers, image_id).json()["data"][0]["id"]
+    provider.error = "no"
+    generate(client, headers, image_id, style="luxury")
+
+    def gallery(query="", who=headers):
+        return client.get(f"/api/v1/gallery{query}", headers=who).json()["data"]
+
+    assert gallery()["total"] == 2
+    assert gallery()["items"][0]["project_name"] == "S"
+    assert gallery("?show=failed")["total"] == 1
+    assert gallery("?show=approved")["total"] == 0
+    assert gallery("?style=studio")["items"][0]["id"] == generation_id
+    assert gallery("?limit=1&offset=1")["total"] == 2
+    other = make_user("meera@example.com")
+    assert gallery(who=other)["total"] == 0
+    assert gallery(f"?project_id={project_id}", who=other)["total"] == 0
+
+    url = f"/api/v1/generation/{generation_id}"
+    files = len(stored("generated"))
+    assert client.delete(url, headers=other).status_code == 404
+    db.query(GeneratedImage).update({"status": "processing"})
+    db.commit()
+    assert client.delete(url, headers=headers).status_code == 409
+    db.query(GeneratedImage).update({"status": "completed"})
+    db.commit()
+    assert client.delete(url, headers=headers).status_code == 204
+    assert len(stored("generated")) == files - 1
+    assert gallery()["total"] == 1

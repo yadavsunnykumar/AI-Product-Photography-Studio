@@ -26,3 +26,8 @@ export interface CreateProjectRequest {
   category: ProductCategory
   description: string | null
 }
+
+export interface ProjectList {
+  items: (Project & { image_count: number; generated_count: number })[]
+  total: number
+}

@@ -1,16 +1,18 @@
 import { ArrowLeft } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states'
 import { GeneratePanel } from '@/features/generation/GeneratePanel'
 import { ResultsGallery } from '@/features/generation/ResultsGallery'
 import { UploadedImageCard } from '@/features/uploads/UploadedImageCard'
 import { UploadQueue } from '@/features/uploads/UploadQueue'
 import { errorMessage } from '@/lib/api-client'
+import { ProjectActions } from './ProjectActions'
 import { CATEGORIES } from './types'
 import { useProject } from './use-project'
 
 function ProjectView({ projectId }: { projectId: string }) {
   const { data, isPending, isError, error, refetch } = useProject(projectId)
+  const navigate = useNavigate()
 
   if (isPending)
     return (
@@ -22,12 +24,15 @@ function ProjectView({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight break-words">{data.name}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight break-words">{data.name}</h1>
         <p className="text-sm text-muted-foreground">
           {CATEGORIES.find((c) => c.value === data.category)?.label}
           {data.description ? ` · ${data.description}` : ''}
         </p>
+        </div>
+        <ProjectActions project={data} onDeleted={() => void navigate('/projects')} />
       </div>
       <UploadQueue projectId={data.id} />
       <section aria-labelledby="originals" className="space-y-3">

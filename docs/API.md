@@ -56,3 +56,12 @@ Errors: 401 `unauthorized`, 409 `conflict`, 422 `validation_error`, 429 `rate_li
 | 5 | GET /projects, PATCH and DELETE /projects/{id}, GET /gallery, GET and DELETE /gallery/{image_id} |
 
 `/dashboard/summary` and the two `/content` endpoints are additions to the original endpoint list.
+
+## Projects and gallery (Phase 5)
+| Method | Path | Notes |
+|---|---|---|
+| GET | /projects?search&limit&offset | `{items (with image_count, generated_count), total}` |
+| PATCH | /projects/{id} | `{name, description}`; category is fixed |
+| DELETE | /projects/{id} | 204; removes photos, results and files |
+| DELETE | /generation/{id} | 204; 409 while still generating |
+| GET | /gallery?show&style&project_id&limit&offset | `show` is all, completed, approved or failed |

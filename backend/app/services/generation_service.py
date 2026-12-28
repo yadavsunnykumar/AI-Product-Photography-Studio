@@ -17,7 +17,9 @@ from app.models.enums import GenerationStatus
 from app.repositories.generations import GenerationRepository
 from app.repositories.projects import ProjectRepository
 from app.repositories.uploads import UploadRepository
-from app.schemas.generation import GenerationCreate
+from app.schemas.gallery import GalleryFilter, GalleryItem, GalleryPage
+from app.schemas.generation import GenerationCreate, GenerationOut
+from app.services.files import delete_files
 from app.storage import Storage
 
 logger = logging.getLogger("app")
@@ -130,6 +132,44 @@ class GenerationService:
         data, mime_type = to_format(self.content(user_id, generation_id)[0], fmt)
         name = f"{row.generation_style}-{str(row.id)[:8]}.{fmt}"
         return data, mime_type, name
+
+    def delete(self, user_id: UUID, generation_id: UUID) -> None:
+        row = self.get(user_id, generation_id)
+        # A running job is already being paid for, and deleting it would free a slot.
+        if row.status in (GenerationStatus.PENDING, GenerationStatus.PROCESSING):
+            raise ConflictError("Wait for this image to finish before deleting it")
+        keys = [row.storage_url] if row.storage_url else []
+        self.generations.delete(row)
+        self.db.commit()
+        delete_files(self.storage, keys)
+
+    def gallery(
+        self,
+        user_id: UUID,
+        show: GalleryFilter,
+        style: str | None,
+        project_id: UUID | None,
+        limit: int,
+        offset: int,
+    ) -> GalleryPage:
+        self._expire_stale(user_id)
+        where = []
+        if show == GalleryFilter.COMPLETED:
+            where.append(GeneratedImage.status == GenerationStatus.COMPLETED)
+        elif show == GalleryFilter.FAILED:
+            where.append(GeneratedImage.status == GenerationStatus.FAILED)
+        elif show == GalleryFilter.APPROVED:
+            where.append(GeneratedImage.approved_at.is_not(None))
+        if style:
+            where.append(GeneratedImage.generation_style == style)
+        if project_id:
+            where.append(GeneratedImage.project_id == project_id)
+        rows, total = self.generations.gallery(user_id, where, limit, offset)
+        items = [
+            GalleryItem(**GenerationOut.model_validate(row).model_dump(), project_name=name)
+            for row, name in rows
+        ]
+        return GalleryPage(items=items, total=total)
 
     def _check_capacity(self, user_id: UUID, wanted: int) -> None:
         self._expire_stale(user_id)

@@ -81,3 +81,20 @@ class GenerationRepository:
             GeneratedImage.storage_url.is_not(None),
         )
         return list(self.db.scalars(stmt).all())
+
+    def gallery(
+        self, user_id: UUID, where: list, limit: int, offset: int
+    ) -> tuple[Sequence, int]:
+        """Returns (rows of (generation, project name), total)."""
+        base = self._owned(user_id).where(*where)
+        total = self.db.scalar(select(func.count()).select_from(base.subquery())) or 0
+        stmt = (
+            base.add_columns(Project.name)
+            .order_by(GeneratedImage.created_at.desc(), GeneratedImage.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        return self.db.execute(stmt).all(), total
+
+    def delete(self, row: GeneratedImage) -> None:
+        self.db.delete(row)

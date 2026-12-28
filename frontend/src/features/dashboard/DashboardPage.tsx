@@ -99,7 +99,12 @@ export function DashboardPage() {
                     {data.recent_generations.map((g) => (
                       <li key={g.id} className="flex items-center justify-between gap-3 py-3">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{g.project_name}</p>
+                          <Link
+                            to={`/projects/${g.project_id}`}
+                            className="block truncate text-sm font-medium hover:underline"
+                          >
+                            {g.project_name}
+                          </Link>
                           <p className="text-xs text-muted-foreground">
                             {STYLES.find((s) => s.value === g.generation_style)?.label ??
                               g.generation_style}

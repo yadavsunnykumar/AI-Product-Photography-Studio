@@ -43,6 +43,11 @@ class FileTooLargeError(AppError):
     code = "file_too_large"
 
 
+class ProviderNotConfiguredError(AppError):
+    status_code = 503
+    code = "provider_not_configured"
+
+
 def error_response(
     status_code: int,
     code: str,

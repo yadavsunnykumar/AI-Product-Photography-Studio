@@ -1,14 +1,16 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, Trash2 } from 'lucide-react'
 import { AlertDialog, Dialog } from 'radix-ui'
 import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/states'
+import { generationsKey } from '@/features/generation/use-generations'
 import { errorMessage } from '@/lib/api-client'
+import { useImageUrl } from '@/lib/use-image-url'
 import type { UploadedImage } from './types'
 import { uploadService } from './upload-service'
-import { useImageUrl, useRefreshUploads } from './use-uploads'
+import { useRefreshUploads } from './use-uploads'
 import { ACCEPT, fileError, formatBytes } from './validation'
 
 const overlay = 'fixed inset-0 bg-black/50'
@@ -16,8 +18,17 @@ const panel =
   'fixed top-1/2 left-1/2 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-4 shadow-xl'
 
 export function UploadedImageCard({ image }: { image: UploadedImage }) {
-  const { url, isError } = useImageUrl(image.id)
-  const refresh = useRefreshUploads(image.project_id)
+  const { url, isError } = useImageUrl(['upload-content', image.id], () =>
+    uploadService.content(image.id),
+  )
+  const refreshUploads = useRefreshUploads(image.project_id)
+  const queryClient = useQueryClient()
+  // Removing a photo also removes the images generated from it.
+  const refresh = () =>
+    Promise.all([
+      refreshUploads(),
+      queryClient.invalidateQueries({ queryKey: generationsKey(image.project_id) }),
+    ])
   const input = useRef<HTMLInputElement>(null)
   const name = image.original_filename
 
@@ -103,7 +114,7 @@ export function UploadedImageCard({ image }: { image: UploadedImage }) {
               <AlertDialog.Content className={`${panel} max-w-sm p-6`}>
                 <AlertDialog.Title className="font-semibold">Delete this photo?</AlertDialog.Title>
                 <AlertDialog.Description className="mt-1 text-sm break-words text-muted-foreground">
-                  {name} will be permanently removed.
+                  {name} and any images generated from it will be permanently removed.
                 </AlertDialog.Description>
                 <div className="mt-4 flex justify-end gap-2">
                   <AlertDialog.Cancel asChild>

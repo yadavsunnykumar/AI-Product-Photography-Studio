@@ -10,3 +10,4 @@ pwdlib[argon2]==0.4.*
 slowapi==0.1.*
 pillow>=12,<14
 python-multipart==0.0.*
+openai>=3.76,<4

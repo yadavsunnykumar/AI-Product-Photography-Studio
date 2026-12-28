@@ -11,3 +11,4 @@ limiter = Limiter(
 )
 AUTH_LIMIT = "10/minute"
 UPLOAD_LIMIT = "30/minute"
+GENERATION_LIMIT = "10/minute"

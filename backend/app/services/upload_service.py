@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundError
 from app.models import UploadedImage
+from app.repositories.generations import GenerationRepository
 from app.repositories.projects import ProjectRepository
 from app.repositories.uploads import UploadRepository
 from app.services.image_validation import inspect_image
@@ -76,11 +77,13 @@ class UploadService:
 
     def delete(self, user_id: UUID, image_id: UUID) -> None:
         image = self.get(user_id, image_id)
-        key = image.storage_url
+        # Deleting the row cascades to its generations, so collect their files first.
+        keys = [image.storage_url, *GenerationRepository(self.db).keys_for_upload(image.id)]
         self.uploads.delete(image)
         self.db.commit()
         # Row first: a failed file removal leaves an unused file, never a broken record.
-        try:
-            self.storage.delete(key)
-        except OSError:
-            logger.exception("could not delete stored file for upload %s", image_id)
+        for key in keys:
+            try:
+                self.storage.delete(key)
+            except OSError:
+                logger.exception("could not delete a stored file for upload %s", image_id)

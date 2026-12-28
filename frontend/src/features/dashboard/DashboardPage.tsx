@@ -2,6 +2,7 @@ import { FolderOpen, Sparkles, Upload, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states'
+import { STYLES } from '@/features/generation/types'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { CATEGORIES } from '@/features/projects/types'
 import { errorMessage } from '@/lib/api-client'
@@ -91,7 +92,7 @@ export function DashboardPage() {
               <CardContent>
                 {data.recent_generations.length === 0 ? (
                   <EmptyState title="No generations yet">
-                    Image generation arrives in a later phase.
+                    Open a project to generate your first image.
                   </EmptyState>
                 ) : (
                   <ul className="divide-y">
@@ -99,7 +100,10 @@ export function DashboardPage() {
                       <li key={g.id} className="flex items-center justify-between gap-3 py-3">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">{g.project_name}</p>
-                          <p className="text-xs text-muted-foreground">{g.generation_style}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {STYLES.find((s) => s.value === g.generation_style)?.label ??
+                              g.generation_style}
+                          </p>
                         </div>
                         <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">
                           {g.status}

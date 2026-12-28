@@ -1,0 +1,123 @@
+import logging
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.ai.options import PRODUCT_TYPES
+from app.ai.prompts import PromptInput, build_prompt
+from app.ai.providers.base import ImageProvider
+from app.core.config import get_settings
+from app.core.exceptions import AppError, ConflictError, NotFoundError
+from app.models import GeneratedImage
+from app.repositories.generations import GenerationRepository
+from app.repositories.projects import ProjectRepository
+from app.repositories.uploads import UploadRepository
+from app.schemas.generation import GenerationCreate
+from app.storage import Storage
+
+logger = logging.getLogger("app")
+
+MAX_ACTIVE_PER_USER = 4
+STALE_MESSAGE = "Generation was interrupted. Try again."
+
+
+class GenerationService:
+    def __init__(self, db: Session, storage: Storage) -> None:
+        self.db = db
+        self.storage = storage
+        self.generations = GenerationRepository(db)
+
+    def create(
+        self, user_id: UUID, data: GenerationCreate, provider: ImageProvider
+    ) -> list[GeneratedImage]:
+        upload = UploadRepository(self.db).get_for_user(data.uploaded_image_id, user_id)
+        if not upload:
+            raise NotFoundError("Image not found")
+        project = upload.project
+        if data.product_type and data.product_type not in PRODUCT_TYPES[project.category]:
+            raise AppError(f"That product type does not belong to {project.category}")
+        self._check_capacity(user_id, data.variations)
+
+        settings = data.model_dump(
+            mode="json", exclude={"uploaded_image_id", "style", "variations"}, exclude_none=True
+        )
+        prompt = build_prompt(
+            PromptInput(
+                category=project.category,
+                style=data.style,
+                aspect_ratio=data.aspect_ratio,
+                product_type=data.product_type,
+                description=project.description,
+                background=data.background,
+                lighting=data.lighting,
+                model_gender=data.model_gender,
+                model_appearance=data.model_appearance,
+                pose=data.pose,
+            )
+        )
+        rows = [
+            GeneratedImage(
+                project_id=project.id,
+                uploaded_image_id=upload.id,
+                provider=provider.name,
+                model=provider.model,
+                generation_style=data.style,
+                prompt=prompt,
+                settings=settings,
+            )
+            for _ in range(data.variations)
+        ]
+        self.generations.add_all(rows)
+        self.db.commit()
+        for row in rows:
+            self.db.refresh(row)
+        return rows
+
+    def get(self, user_id: UUID, generation_id: UUID) -> GeneratedImage:
+        self._expire_stale(user_id)
+        row = self.generations.get_for_user(generation_id, user_id)
+        if not row:
+            raise NotFoundError("Generation not found")
+        return row
+
+    def list_for_project(self, user_id: UUID, project_id: UUID) -> list[GeneratedImage]:
+        if not ProjectRepository(self.db).get_for_user(project_id, user_id):
+            raise NotFoundError("Project not found")
+        self._expire_stale(user_id)
+        return list(self.generations.list_for_project(project_id, user_id))
+
+    def retry(self, user_id: UUID, generation_id: UUID, provider: ImageProvider) -> GeneratedImage:
+        row = self.get(user_id, generation_id)
+        self._check_capacity(user_id, 1)
+        if not self.generations.claim_failed(row.id, provider.model):
+            raise ConflictError("Only failed generations can be retried")
+        self.db.commit()
+        self.db.refresh(row)
+        return row
+
+    def content(self, user_id: UUID, generation_id: UUID) -> tuple[bytes, str]:
+        row = self.get(user_id, generation_id)
+        if not row.storage_url or not row.file_type:
+            raise NotFoundError("This generation has no image")
+        try:
+            return self.storage.read(row.storage_url), row.file_type
+        except FileNotFoundError as exc:
+            logger.error("stored file is missing for generation %s", row.id)
+            raise NotFoundError("Image file is missing") from exc
+
+    def _check_capacity(self, user_id: UUID, wanted: int) -> None:
+        self._expire_stale(user_id)
+        # Limits how much can be spent at once. Not a hard quota across parallel requests.
+        if self.generations.count_active(user_id) + wanted > MAX_ACTIVE_PER_USER:
+            raise ConflictError(
+                f"Up to {MAX_ACTIVE_PER_USER} images can be generating at once. Wait for some "
+                "to finish."
+            )
+
+    def _expire_stale(self, user_id: UUID) -> None:
+        limit = get_settings().openai_timeout_seconds + 120
+        self.generations.fail_stale(
+            user_id, datetime.now(UTC) - timedelta(seconds=limit), STALE_MESSAGE
+        )
+        self.db.commit()

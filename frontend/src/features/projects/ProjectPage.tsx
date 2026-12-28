@@ -1,6 +1,8 @@
 import { ArrowLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states'
+import { GeneratePanel } from '@/features/generation/GeneratePanel'
+import { ResultsGallery } from '@/features/generation/ResultsGallery'
 import { UploadedImageCard } from '@/features/uploads/UploadedImageCard'
 import { UploadQueue } from '@/features/uploads/UploadQueue'
 import { errorMessage } from '@/lib/api-client'
@@ -42,6 +44,12 @@ function ProjectView({ projectId }: { projectId: string }) {
           </div>
         )}
       </section>
+      {data.uploaded_images.length > 0 && (
+        <>
+          <GeneratePanel project={data} />
+          <ResultsGallery projectId={data.id} />
+        </>
+      )}
     </div>
   )
 }

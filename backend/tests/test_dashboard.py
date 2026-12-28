@@ -47,7 +47,7 @@ def test_counts_are_scoped_to_the_owner(client, db, make_user):
     db.commit()
 
     mine = summary(client, owner)
-    assert mine["totals"] == {"projects": 1, "uploaded_images": 1, "generated_images": 1}
+    assert mine["totals"] == {"projects": 1, "uploaded_images": 1, "generated_images": 0}
     assert mine["recent_generations"][0]["project_name"] == "Silk"
     assert mine["recent_generations"][0]["status"] == "pending"
     assert summary(client, other)["totals"]["projects"] == 0

@@ -1,7 +1,7 @@
 # AI Product Photography Studio
 
-Turns mobile product photos into catalogue images. **Current state: Phase 2 (uploads).**
-No AI generation yet.
+Turns mobile product photos into catalogue images. **Current state: Phase 3 (AI integration).**
+Full studio settings, comparison and downloads are Phase 4.
 
 ## Requirements
 
@@ -51,6 +51,19 @@ Open http://localhost:5173 and create an account.
 To try the camera from a phone on the same trusted Wi-Fi, run `npm run dev -- --host` and open
 the "Network" address it prints.
 
+## AI generation
+
+Set `OPENAI_API_KEY` in `backend/.env` and restart the backend. Calls are billed to that key.
+OpenAI may require organisation verification before GPT Image models can be used.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-sunburst` | `gpt-image-2.6-flare` is the faster option |
+| `OPENAI_IMAGE_QUALITY` | `high` | `low` or `medium` for cheaper drafts |
+| `OPENAI_TIMEOUT_SECONDS` | `300` | |
+
+Generated images are not guaranteed to match the product. Compare each with the original.
+
 ## Test
 
     cd backend && source .venv/bin/activate && pytest     # needs the studio_test database
@@ -62,7 +75,7 @@ The backend tests drop and recreate tables in `TEST_DATABASE_URL`; its name must
 
 - [x] 1. Foundation (plus authentication and project creation)
 - [x] 2. Upload management
-- [ ] 3. AI integration
+- [x] 3. AI integration
 - [ ] 4. Photography studio
 - [ ] 5. Project management
 - [ ] 6. Testing and deployment

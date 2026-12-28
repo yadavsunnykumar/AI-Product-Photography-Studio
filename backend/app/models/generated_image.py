@@ -1,6 +1,7 @@
 import uuid
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
@@ -27,6 +28,12 @@ class GeneratedImage(UUIDMixin, TimestampMixin, Base):
         String(16), default=GenerationStatus.PENDING, server_default=GenerationStatus.PENDING
     )
     error_message: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(64))
+    settings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    image_width: Mapped[int | None]
+    image_height: Mapped[int | None]
+    file_type: Mapped[str | None] = mapped_column(String(64))
+    file_size: Mapped[int | None] = mapped_column(BigInteger)
 
     project: Mapped["Project"] = relationship(back_populates="generated_images")  # noqa: F821
     uploaded_image: Mapped["UploadedImage"] = relationship(  # noqa: F821

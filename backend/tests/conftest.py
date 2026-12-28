@@ -20,6 +20,9 @@ os.environ["DATABASE_URL"] = TEST_URL
 os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-characters"
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
+# Tests must never reach OpenAI with a real key from .env.
+os.environ["OPENAI_API_KEY"] = "test-key-not-real"
+os.environ["OPENAI_BASE_URL"] = "http://127.0.0.1:9/v1"
 os.environ["MAX_UPLOAD_MB"] = "1"
 os.environ["STORAGE_DIR"] = tempfile.mkdtemp(prefix="studio-test-storage-")
 

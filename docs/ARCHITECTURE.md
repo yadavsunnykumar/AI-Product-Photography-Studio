@@ -6,11 +6,11 @@
                              repositories queries, always scoped to the owner
                              models       SQLAlchemy ──▶ PostgreSQL
                              storage      adapter ──▶ local disk (S3-compatible later)
-                             (Phase 3)    ai/ providers ──▶ OpenAI, others
+                             ai/          prompts, image prep, providers ──▶ OpenAI
 
 ## Folders
 
-    backend/app/{api,services,repositories,models,schemas,core,storage}
+    backend/app/{api,services,repositories,models,schemas,core,storage,ai}
     backend/alembic/     migrations
     backend/tests/
     frontend/src/app/            router, layout, query client
@@ -40,11 +40,24 @@ constraints, which are easier to extend than PostgreSQL enum types.
 through the authorised content endpoint. Images are validated by decoding them; the original
 bytes are stored unchanged. Request bodies are size-limited before multipart parsing.
 
+## Generation
+
+1. `POST /generation` builds the prompt, saves `pending` rows and returns at once.
+2. A FastAPI background task marks them `processing`, prepares an upright sRGB copy of the photo
+   without EXIF or GPS data, and calls the provider. No database session is held during the call.
+3. Output is decoded to check it, stored, and the row becomes `completed` or `failed`.
+
+Providers implement `ImageProvider` (`app/ai/providers/base.py`) and declare their capabilities.
+The OpenAI adapter does not retry automatically, to avoid billing twice.
+
+Background tasks live in the API process: a restart loses running jobs (they are marked failed
+after the timeout). Move to a task queue before scaling out.
+
+`generated_images` adds `model`, `settings`, `image_width`, `image_height`, `file_type` and
+`file_size` to the original design (migration `0002`).
+
 ## For later phases
 
-- Phase 3: originals keep their EXIF data, which can include GPS location. Strip it (after
-  applying the rotation) before sending an image to an AI provider or publishing a result.
-- Phase 3 and 5: deleting an upload or project cascades to `generated_images` rows; their
-  stored files must be deleted explicitly.
-- Phase 3: generation runs in the background and the client polls its status. Each provider
-  adapter declares what it supports (reference images, masks, output count).
+- Phase 4: before/after comparison, approval before download, full studio settings.
+- Not built yet: product segmentation, similarity checks, automatic category detection.
+- Phase 5: deleting a project must also delete its stored files; database cascades do not.

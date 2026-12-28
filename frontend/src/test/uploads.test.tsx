@@ -28,6 +28,7 @@ describe('upload page', () => {
   beforeEach(async () => {
     images = []
     useAuthStore.getState().signIn('tok')
+    handlers['GET /generation/project/p1'] = () => ok([])
     handlers['GET /projects/p1'] = () =>
       ok({
         id: 'p1',
@@ -91,6 +92,7 @@ describe('stored images', () => {
   beforeEach(async () => {
     images = [stored]
     useAuthStore.getState().signIn('tok')
+    handlers['GET /generation/project/p1'] = () => ok([])
     handlers['GET /projects/p1'] = () =>
       ok({ id: 'p1', name: 'P', category: 'clothing', description: null, uploaded_images: images })
     handlers['GET /uploads/i1/content'] = () => [200, new Blob(['x'])]

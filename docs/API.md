@@ -5,7 +5,7 @@ Error: `{"success": false, "error": {"code": "...", "message": "...", "details":
 
 Authenticated routes need `Authorization: Bearer <access_token>`.
 
-## Implemented (Phases 1-2)
+## Implemented (Phases 1-3)
 
 | Method | Path | Auth | Body | `data` |
 | --- | --- | --- | --- | --- |
@@ -22,6 +22,22 @@ Authenticated routes need `Authorization: Bearer <access_token>`.
 | GET | /uploads/{image_id}/content | yes | | the original file bytes (not wrapped in JSON) |
 | DELETE | /uploads/{image_id} | yes | | `null` |
 
+| POST | /generation | yes | see below | 202 list of generations |
+| GET | /generation/{id} | yes | | generation |
+| GET | /generation/project/{project_id} | yes | | list, newest first |
+| GET | /generation/{id}/content | yes | | PNG bytes |
+| POST | /generation/{id}/retry | yes | | 202 generation; 409 unless it failed |
+
+Generation request: `{uploaded_image_id, style, aspect_ratio?, variations? (1-4), product_type?,
+background?, lighting?, model_gender?, model_appearance?, pose?}`.
+`style`: `studio`, `white_background`, `luxury`, `lifestyle`, `editorial`, `model`.
+`aspect_ratio`: `1:1`, `4:5` (default), `3:4`, `2:3`, `16:9`, `9:16`.
+Generation: `{id, project_id, uploaded_image_id, provider, model, generation_style, settings, status,
+error_message, image_width, image_height, file_type, file_size, created_at, updated_at}`.
+`status`: `pending`, `processing`, `completed`, `failed`; poll until it is one of the last two.
+Errors: 503 `provider_not_configured`; 409 `conflict` above 4 images in progress.
+10 generation requests a minute per IP.
+
 Uploaded image: `{id, project_id, original_filename, file_type, file_size, image_width, image_height, created_at}`.
 Uploads accept JPG, PNG and WEBP up to 10 MB and 50 megapixels, checked by content; 30 a minute per IP.
 Errors: 413 `file_too_large`, 422 `invalid_image`. Another user's project or image returns 404 `not_found`.
@@ -34,7 +50,6 @@ Errors: 401 `unauthorized`, 409 `conflict`, 422 `validation_error`, 429 `rate_li
 
 | Phase | Endpoints |
 | --- | --- |
-| 3 | POST /generation, GET /generation/{id}, GET /generation/project/{project_id} |
-| 5 | GET /projects, PATCH and DELETE /projects/{id}, POST /generation/{id}/retry, GET /gallery, GET and DELETE /gallery/{image_id} |
+| 5 | GET /projects, PATCH and DELETE /projects/{id}, GET /gallery, GET and DELETE /gallery/{image_id} |
 
-`/dashboard/summary` and `/uploads/{image_id}/content` are additions to the original endpoint list.
+`/dashboard/summary` and the two `/content` endpoints are additions to the original endpoint list.

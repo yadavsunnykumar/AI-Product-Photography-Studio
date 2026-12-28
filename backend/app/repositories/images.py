@@ -4,6 +4,7 @@ from sqlalchemy import Row, func, select
 from sqlalchemy.orm import Session
 
 from app.models import GeneratedImage, Project, UploadedImage
+from app.models.enums import GenerationStatus
 
 
 class ImageRepository:
@@ -19,6 +20,8 @@ class ImageRepository:
             .join(Project, model.project_id == Project.id)
             .where(Project.user_id == user_id)
         )
+        if model is GeneratedImage:  # pending and failed rows are not images
+            stmt = stmt.where(GeneratedImage.status == GenerationStatus.COMPLETED)
         return self.db.scalar(stmt) or 0
 
     def recent_generations(self, user_id: UUID, limit: int = 5) -> list[Row]:

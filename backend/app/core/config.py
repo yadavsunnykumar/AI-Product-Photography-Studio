@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     storage_dir: Path = BACKEND_DIR / "storage"
     max_upload_mb: int = 10
     max_image_pixels: int = 50_000_000
+    openai_api_key: SecretStr | None = None
+    openai_image_model: str = "gpt-image-2.6-sunburst"
+    openai_image_quality: str = "high"
+    openai_timeout_seconds: int = 300
 
     @property
     def max_upload_bytes(self) -> int:

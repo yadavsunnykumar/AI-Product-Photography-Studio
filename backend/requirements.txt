@@ -11,3 +11,4 @@ slowapi==0.1.*
 pillow>=12,<14
 python-multipart==0.0.*
 openai>=3.76,<4
+boto3>=1.40,<2

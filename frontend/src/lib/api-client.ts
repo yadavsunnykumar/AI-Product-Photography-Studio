@@ -13,7 +13,8 @@ export interface ApiError {
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
-  timeout: 15_000,
+  // Free hosting sleeps when idle and takes about a minute to wake.
+  timeout: 90_000,
 })
 
 api.interceptors.request.use((config) => {

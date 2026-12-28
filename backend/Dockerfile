@@ -16,4 +16,4 @@ USER app
 EXPOSE 8000
 # One worker: generation jobs and rate-limit counters live in the process.
 # Forwarded headers are trusted because only the web container can reach this port.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

@@ -90,3 +90,6 @@ Pick a style, then adjust background, lighting, model and aspect ratio. Click a 
 
 ## Projects and gallery (Phase 5)
 The Projects page searches, edits and deletes projects. The Gallery shows generation history across projects with compare, approve, download, retry and delete. No new migration.
+
+## Deployment (Phase 6)
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Run all tests with `pytest` in `backend/` and `npm test && npm run build` in `frontend/`.

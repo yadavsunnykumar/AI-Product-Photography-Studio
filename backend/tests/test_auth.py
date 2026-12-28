@@ -1,3 +1,4 @@
+from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.models import User
 
@@ -71,3 +72,12 @@ def test_login_is_rate_limited(client):
         limiter.reset()
     assert codes[:10] == [401] * 10
     assert codes[10] == 429
+
+
+def test_sign_up_can_be_closed(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "allow_registration", False)
+    body = {"full_name": "A B", "email": "a@example.com", "password": "long-enough-1"}
+    response = client.post("/api/v1/auth/register", json=body)
+    assert response.status_code == 403
+    assert response.json()["error"]["message"] == "Sign-up is closed on this server"
+

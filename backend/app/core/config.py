@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173"
     rate_limit_enabled: bool = True
+    # Turn off on a public server: anyone who signs up can spend your OpenAI credit.
+    allow_registration: bool = True
     log_level: str = "INFO"
     storage_dir: Path = BACKEND_DIR / "storage"
     max_upload_mb: int = 10

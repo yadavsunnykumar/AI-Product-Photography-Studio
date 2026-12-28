@@ -257,3 +257,31 @@ def test_scenes_are_offered_except_on_white(category):
         options = scene_options(style, category, uses_model=False)
         assert (options == []) == (style == Style.WHITE_BACKGROUND)
         assert not options or len(options) >= 4  # enough for the most variations
+
+
+def test_download_needs_approval(client, provider, source, make_user):
+    headers, _, image_id = source
+    url = f"/api/v1/generation/{generate(client, headers, image_id).json()['data'][0]['id']}"
+    assert client.get(f"{url}/download", headers=headers).status_code == 409
+
+    other = make_user("meera@example.com")
+    assert client.post(f"{url}/approval", headers=other).status_code == 404
+    assert client.post(f"{url}/approval", headers=headers).json()["data"]["approved_at"]
+    assert client.get(f"{url}/download", headers=other).status_code == 404
+
+    png_file = client.get(f"{url}/download", headers=headers)
+    assert png_file.content == png() and ".png" in png_file.headers["content-disposition"]
+    jpg = client.get(f"{url}/download?format=jpg", headers=headers)
+    assert jpg.headers["content-type"] == "image/jpeg" and jpg.content[:2] == b"\xff\xd8"
+    assert client.get(f"{url}/download?format=gif", headers=headers).status_code == 422
+
+    assert client.delete(f"{url}/approval", headers=headers).json()["data"]["approved_at"] is None
+    assert client.get(f"{url}/download", headers=headers).status_code == 409
+
+
+def test_failed_images_cannot_be_approved(client, provider, source):
+    headers, _, image_id = source
+    provider.error = "no"
+    generation_id = generate(client, headers, image_id).json()["data"][0]["id"]
+    response = client.post(f"/api/v1/generation/{generation_id}/approval", headers=headers)
+    assert response.status_code == 409

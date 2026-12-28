@@ -6,12 +6,21 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { FormField } from '@/components/ui/form-field'
-import { fieldClasses } from '@/components/ui/input'
+import { fieldClasses, Input } from '@/components/ui/input'
 import type { ProjectDetail } from '@/features/projects/types'
 import { errorMessage } from '@/lib/api-client'
 import { cn } from '@/lib/utils'
 import { generationService } from './generation-service'
-import { ASPECT_RATIOS, PRODUCT_TYPES, STYLES } from './types'
+import {
+  ASPECT_RATIOS,
+  BACKGROUNDS,
+  CUSTOM_BACKGROUND,
+  LIGHTING,
+  POSES,
+  PRODUCT_TYPES,
+  STYLE_HINTS,
+  STYLES,
+} from './types'
 import { generationsKey } from './use-generations'
 
 const schema = z.object({
@@ -21,10 +30,22 @@ const schema = z.object({
   variations: z.number().int().min(1).max(4),
   product_type: z.string(),
   model_gender: z.enum(['female', 'male']),
+  on_model: z.boolean(),
+  model_appearance: z.string().max(200),
+  pose: z.string(),
+  background: z.string(),
+  custom_background: z.string().max(200),
+  lighting: z.string(),
 })
 type Values = z.infer<typeof schema>
 
 const select = cn(fieldClasses, 'h-10')
+const options = (list: { value: string; label: string }[]) =>
+  list.map((o) => (
+    <option key={o.label} value={o.value}>
+      {o.label}
+    </option>
+  ))
 
 export function GeneratePanel({ project }: { project: ProjectDetail }) {
   const queryClient = useQueryClient()
@@ -38,20 +59,44 @@ export function GeneratePanel({ project }: { project: ProjectDetail }) {
       variations: 1,
       product_type: '',
       model_gender: 'female',
+      on_model: false,
+      model_appearance: '',
+      pose: '',
+      background: '',
+      custom_background: '',
+      lighting: '',
     },
   })
-  const style = useWatch({ control, name: 'style' })
+  const [style, onModel, background] = useWatch({
+    control,
+    name: ['style', 'on_model', 'background'],
+  })
+  const plainWhite = style === 'white_background'
+  const showModel = style === 'model' || (!plainWhite && onModel)
 
   const create = useMutation({
     mutationFn: (values: Values) => {
-      const { product_type, model_gender, ...rest } = values
+      const { uploaded_image_id, style, aspect_ratio, variations, product_type } = values
       // The selected photo may have been deleted or replaced since the form was filled in.
-      const source = images.find((i) => i.id === values.uploaded_image_id) ?? images[0]
+      const source = images.find((i) => i.id === uploaded_image_id) ?? images[0]
+      const white = style === 'white_background'
+      const worn = style === 'model' || (!white && values.on_model)
+      const backdrop =
+        values.background === CUSTOM_BACKGROUND ? values.custom_background : values.background
+      const optional = {
+        product_type,
+        lighting: values.lighting,
+        background: white ? '' : backdrop.trim(),
+        model_gender: worn ? values.model_gender : '',
+        model_appearance: worn ? values.model_appearance.trim() : '',
+        pose: worn ? values.pose : '',
+      }
       return generationService.create({
-        ...rest,
+        style,
+        aspect_ratio,
+        variations,
         uploaded_image_id: source.id,
-        ...(product_type && { product_type }),
-        ...(values.style === 'model' && { model_gender }),
+        ...Object.fromEntries(Object.entries(optional).filter(([, value]) => value)),
       })
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: generationsKey(project.id) }),
@@ -68,6 +113,29 @@ export function GeneratePanel({ project }: { project: ProjectDetail }) {
           onSubmit={handleSubmit((values) => create.mutate(values))}
           aria-label="Generate images"
         >
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium">Style</legend>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {STYLES.map((s) => (
+                <label
+                  key={s.value}
+                  className="cursor-pointer rounded-lg border p-3 has-checked:border-primary has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring"
+                >
+                  <input
+                    type="radio"
+                    value={s.value}
+                    className="sr-only"
+                    aria-label={s.label}
+                    {...register('style')}
+                  />
+                  <span className="block text-sm font-medium">{s.label}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {STYLE_HINTS[s.value]}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <FormField label="Source photo">
               {(props) => (
@@ -87,17 +155,6 @@ export function GeneratePanel({ project }: { project: ProjectDetail }) {
                   {PRODUCT_TYPES[project.category].map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </FormField>
-            <FormField label="Style">
-              {(props) => (
-                <select {...props} className={select} {...register('style')}>
-                  {STYLES.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
                     </option>
                   ))}
                 </select>
@@ -127,7 +184,43 @@ export function GeneratePanel({ project }: { project: ProjectDetail }) {
                 </select>
               )}
             </FormField>
-            {style === 'model' && (
+            <FormField label="Lighting">
+              {(props) => (
+                <select {...props} className={select} {...register('lighting')}>
+                  {options(LIGHTING)}
+                </select>
+              )}
+            </FormField>
+            {!plainWhite && (
+              <FormField label="Background">
+                {(props) => (
+                  <select {...props} className={select} {...register('background')}>
+                    {options(BACKGROUNDS)}
+                    <option value={CUSTOM_BACKGROUND}>Describe your own…</option>
+                  </select>
+                )}
+              </FormField>
+            )}
+            {!plainWhite && background === CUSTOM_BACKGROUND && (
+              <FormField label="Your background">
+                {(props) => (
+                  <Input
+                    {...props}
+                    maxLength={200}
+                    placeholder="e.g. Jaipur courtyard at sunset"
+                    {...register('custom_background')}
+                  />
+                )}
+              </FormField>
+            )}
+          </div>
+          {!plainWhite && style !== 'model' && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" {...register('on_model')} /> Show on a model
+            </label>
+          )}
+          {showModel && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <FormField label="Model">
                 {(props) => (
                   <select {...props} className={select} {...register('model_gender')}>
@@ -136,8 +229,25 @@ export function GeneratePanel({ project }: { project: ProjectDetail }) {
                   </select>
                 )}
               </FormField>
-            )}
-          </div>
+              <FormField label="Model appearance">
+                {(props) => (
+                  <Input
+                    {...props}
+                    maxLength={200}
+                    placeholder="e.g. South Indian, long hair"
+                    {...register('model_appearance')}
+                  />
+                )}
+              </FormField>
+              <FormField label="Pose">
+                {(props) => (
+                  <select {...props} className={select} {...register('pose')}>
+                    {options(POSES)}
+                  </select>
+                )}
+              </FormField>
+            </div>
+          )}
           <p className="text-sm text-muted-foreground">
             Your photo is sent to OpenAI, and each image is billed to your API key.
           </p>

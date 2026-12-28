@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/features/auth/auth-store'
@@ -56,7 +56,7 @@ describe('generation', () => {
     }
     await open()
     await userEvent.selectOptions(screen.getByLabelText('Product type'), 'necklace')
-    await userEvent.selectOptions(screen.getByLabelText('Style'), 'model')
+    await userEvent.click(screen.getByRole('radio', { name: 'AI model' }))
     await userEvent.selectOptions(screen.getByLabelText('Variations'), '2')
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     expect(await screen.findByText(/Generating…/)).toBeInTheDocument()
@@ -90,6 +90,42 @@ describe('generation', () => {
     expect(await screen.findByText('No remaining credit.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText(/Generating…/)).toBeInTheDocument()
+  })
+
+  it('sends a custom background, and drops it for white background', async () => {
+    handlers['POST /generation'] = () => ok([])
+    await open()
+    const sent = () => calls.filter((c) => c.route === 'POST /generation').at(-1)?.body
+    await userEvent.selectOptions(screen.getByLabelText('Background'), 'custom')
+    await userEvent.type(screen.getByLabelText('Your background'), 'a Jaipur courtyard')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await waitFor(() => expect(sent()).toMatchObject({ background: 'a Jaipur courtyard' }))
+
+    await userEvent.click(screen.getByRole('radio', { name: 'White background (e-commerce)' }))
+    expect(screen.queryByLabelText('Background')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await waitFor(() => expect(sent()).toMatchObject({ style: 'white_background' }))
+    expect(sent()).not.toHaveProperty('background')
+  })
+
+  it('needs every check before approval, then offers downloads', async () => {
+    rows = [row({ uploaded_image_id: 'i1', approved_at: null })]
+    handlers['POST /generation/g1/approval'] = () => {
+      rows = [row({ uploaded_image_id: 'i1', approved_at: '2026-12-28T00:00:00Z' })]
+      return ok(rows[0])
+    }
+    await open()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Compare Professional studio result' }),
+    )
+    const approve = screen.getByRole('button', { name: 'Approve for download' })
+    expect(screen.queryByRole('button', { name: 'PNG' })).not.toBeInTheDocument()
+    for (const box of within(screen.getByRole('dialog')).getAllByRole('checkbox')) {
+      expect(approve).toBeDisabled()
+      await userEvent.click(box)
+    }
+    await userEvent.click(approve)
+    expect(await screen.findByRole('button', { name: 'PNG' })).toBeInTheDocument()
   })
 
   it('explains a missing API key', async () => {

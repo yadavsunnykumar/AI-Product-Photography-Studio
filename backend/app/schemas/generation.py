@@ -43,5 +43,6 @@ class GenerationOut(BaseModel):
     image_height: int | None
     file_type: str | None
     file_size: int | None
+    approved_at: datetime | None
     created_at: datetime
     updated_at: datetime

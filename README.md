@@ -84,3 +84,6 @@ The backend tests drop and recreate tables in `TEST_DATABASE_URL`; its name must
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [API contract](docs/API.md)
+
+## Photography studio (Phase 4)
+Pick a style, then adjust background, lighting, model and aspect ratio. Click a result to compare it with the original, zoom in, and approve it. PNG and JPG downloads are available only after approval. Approval records your own check; the app does not verify product accuracy automatically. Run `python -m alembic upgrade head` after updating.

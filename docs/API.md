@@ -27,6 +27,9 @@ Authenticated routes need `Authorization: Bearer <access_token>`.
 | GET | /generation/project/{project_id} | yes | | list, newest first |
 | GET | /generation/{id}/content | yes | | PNG bytes |
 | POST | /generation/{id}/retry | yes | | 202 generation; 409 unless it failed |
+| POST | /generation/{id}/approval | yes | | generation with `approved_at`; 409 unless completed |
+| DELETE | /generation/{id}/approval | yes | | generation with `approved_at: null` |
+| GET | /generation/{id}/download?format=png\|jpg | yes | | file; 409 until approved |
 
 Generation request: `{uploaded_image_id, style, aspect_ratio?, variations? (1-4), product_type?,
 background?, lighting?, model_gender?, model_appearance?, pose?}`.

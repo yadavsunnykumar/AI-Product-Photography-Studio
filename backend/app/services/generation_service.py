@@ -6,12 +6,14 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.ai.export import DownloadFormat, to_format
 from app.ai.options import PRODUCT_TYPES
 from app.ai.prompts import PromptInput, build_prompt, scene_options
 from app.ai.providers.base import ImageProvider
 from app.core.config import get_settings
 from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.models import GeneratedImage
+from app.models.enums import GenerationStatus
 from app.repositories.generations import GenerationRepository
 from app.repositories.projects import ProjectRepository
 from app.repositories.uploads import UploadRepository
@@ -109,6 +111,25 @@ class GenerationService:
         except FileNotFoundError as exc:
             logger.error("stored file is missing for generation %s", row.id)
             raise NotFoundError("Image file is missing") from exc
+
+    def set_approval(self, user_id: UUID, generation_id: UUID, approved: bool) -> GeneratedImage:
+        row = self.get(user_id, generation_id)
+        if row.status != GenerationStatus.COMPLETED:
+            raise ConflictError("Only finished images can be approved")
+        row.approved_at = datetime.now(UTC) if approved else None
+        self.db.commit()
+        self.db.refresh(row)
+        return row
+
+    def download(
+        self, user_id: UUID, generation_id: UUID, fmt: DownloadFormat
+    ) -> tuple[bytes, str, str]:
+        row = self.get(user_id, generation_id)
+        if not row.approved_at:
+            raise ConflictError("Approve this image before downloading it")
+        data, mime_type = to_format(self.content(user_id, generation_id)[0], fmt)
+        name = f"{row.generation_style}-{str(row.id)[:8]}.{fmt}"
+        return data, mime_type, name
 
     def _check_capacity(self, user_id: UUID, wanted: int) -> None:
         self._expire_stale(user_id)

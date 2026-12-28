@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LoaderCircle, TriangleAlert } from 'lucide-react'
-import { Dialog } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states'
 import { errorMessage } from '@/lib/api-client'
 import { useImageUrl } from '@/lib/use-image-url'
+import { CompareDialog } from './CompareDialog'
 import { generationService } from './generation-service'
 import { STYLES, type Generation } from './types'
 import { generationsKey, useGenerations } from './use-generations'
@@ -23,26 +23,11 @@ function ResultImage({ generation }: { generation: Generation }) {
     return <p className="p-4 text-center text-sm text-destructive">Image unavailable</p>
   if (!url) return <Skeleton className="size-full rounded-none" />
   return (
-    <Dialog.Root>
-      <Dialog.Trigger className="size-full cursor-zoom-in" aria-label={`Preview ${alt}`}>
+    <CompareDialog generation={generation} url={url} title={alt}>
+      <button type="button" className="size-full cursor-zoom-in" aria-label={`Compare ${alt}`}>
         <img src={url} alt={alt} className="size-full object-contain" />
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/50" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="fixed top-1/2 left-1/2 w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-4 shadow-xl"
-        >
-          <Dialog.Title className="mb-3 text-sm font-medium">{alt}</Dialog.Title>
-          <img src={url} alt={alt} className="max-h-[70vh] w-full object-contain" />
-          <Dialog.Close asChild>
-            <Button variant="outline" className="mt-3">
-              Close
-            </Button>
-          </Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </button>
+    </CompareDialog>
   )
 }
 
@@ -87,6 +72,11 @@ function ResultCard({ generation }: { generation: Generation }) {
       <p className="p-3 text-sm">
         {styleLabel(generation)}
         <span className="text-muted-foreground"> · {generation.settings.aspect_ratio}</span>
+        {generation.status === 'completed' && (
+          <span className="text-muted-foreground">
+            {generation.approved_at ? ' · Approved' : ' · Click to compare and approve'}
+          </span>
+        )}
       </p>
     </Card>
   )

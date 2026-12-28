@@ -9,6 +9,20 @@ export const generationService = {
       .data.data,
   retry: async (id: string) =>
     (await api.post<Envelope<Generation>>(`/generation/${id}/retry`)).data.data,
+  setApproval: async (id: string, approved: boolean) =>
+    (
+      await api.request<Envelope<Generation>>({
+        method: approved ? 'post' : 'delete',
+        url: `/generation/${id}/approval`,
+      })
+    ).data.data,
+  download: async (id: string, format: 'png' | 'jpg') =>
+    (
+      await api.get<Blob>(`/generation/${id}/download?format=${format}`, {
+        responseType: 'blob',
+        timeout: 60_000,
+      })
+    ).data,
   content: async (id: string) =>
     (await api.get<Blob>(`/generation/${id}/content`, { responseType: 'blob', timeout: 60_000 }))
       .data,

@@ -10,7 +10,7 @@ from PIL import Image
 
 from app.ai.image_processing import prepare_reference
 from app.ai.options import AspectRatio, Style
-from app.ai.prompts import PromptInput, build_prompt
+from app.ai.prompts import PromptInput, build_prompt, scene_options
 from app.ai.providers import get_provider
 from app.ai.providers.base import Capabilities, GenerationRequest, ProviderError, ProviderResult
 from app.ai.providers.openai_provider import OpenAIImageProvider
@@ -91,8 +91,9 @@ def test_generates_variations_and_serves_them(client, provider, source):
     assert [g["status"] for g in done] == ["completed", "completed"]
     assert (done[0]["image_width"], done[0]["image_height"]) == (32, 40)
     assert done[0]["settings"] == {"aspect_ratio": "4:5", "product_type": "saree"}
-    [request] = provider.requests
-    assert request.count == 2 and "saree" in request.prompt
+    first, second = provider.requests
+    assert first.count == second.count == 1 and "saree" in first.prompt
+    assert first.prompt != second.prompt  # each variation gets its own scene
     content = client.get(f"/api/v1/generation/{done[0]['id']}/content", headers=headers)
     assert content.content == png()
     summary = client.get("/api/v1/dashboard/summary", headers=headers).json()["data"]
@@ -121,7 +122,7 @@ def test_damaged_or_missing_output_fails(client, provider, source):
     generate(client, headers, image_id, variations=2)
     rows = listing(client, headers, project_id)
     assert {g["status"] for g in rows} == {"failed"}
-    assert len({g["error_message"] for g in rows}) == 2
+    assert {g["error_message"] for g in rows} == {"The image service returned a damaged image."}
     assert stored("generated") == [] or all(p.stat().st_size for p in stored("generated"))
 
 
@@ -145,7 +146,7 @@ def test_limits_concurrent_jobs(client, db, provider, source):
     db.query(GeneratedImage).update({"status": "processing"})
     db.commit()
     assert generate(client, headers, image_id).status_code == 409
-    assert len(provider.requests) == 1
+    assert len(provider.requests) == 4
 
 
 def test_authorisation_and_validation(client, provider, source, make_user):
@@ -248,3 +249,11 @@ def test_openai_errors_become_safe_messages(error, status, code, expected):
     with pytest.raises(ProviderError) as caught:
         adapter.generate(REQUEST)
     assert expected in caught.value.message and "secret" not in caught.value.message
+
+
+@pytest.mark.parametrize("category", ["clothing", "jewellery", "accessories"])
+def test_scenes_are_offered_except_on_white(category):
+    for style in Style:
+        options = scene_options(style, category, uses_model=False)
+        assert (options == []) == (style == Style.WHITE_BACKGROUND)
+        assert not options or len(options) >= 4  # enough for the most variations

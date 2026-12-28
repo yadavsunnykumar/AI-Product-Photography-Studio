@@ -4,6 +4,7 @@ import hashlib
 import io
 import logging
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
 from PIL import Image
@@ -22,6 +23,14 @@ logger = logging.getLogger("app")
 
 
 def run_generation(
+    ids: list[UUID], user_id: UUID, provider: ImageProvider, storage: Storage
+) -> None:
+    """Each image has its own prompt, so each is its own provider call, run side by side."""
+    with ThreadPoolExecutor(max_workers=len(ids)) as pool:
+        list(pool.map(lambda i: _run_safely([i], user_id, provider, storage), ids))
+
+
+def _run_safely(
     ids: list[UUID], user_id: UUID, provider: ImageProvider, storage: Storage
 ) -> None:
     try:

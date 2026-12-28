@@ -1,11 +1,13 @@
 import logging
+import random
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.ai.options import PRODUCT_TYPES
-from app.ai.prompts import PromptInput, build_prompt
+from app.ai.prompts import PromptInput, build_prompt, scene_options
 from app.ai.providers.base import ImageProvider
 from app.core.config import get_settings
 from app.core.exceptions import AppError, ConflictError, NotFoundError
@@ -42,20 +44,22 @@ class GenerationService:
         settings = data.model_dump(
             mode="json", exclude={"uploaded_image_id", "style", "variations"}, exclude_none=True
         )
-        prompt = build_prompt(
-            PromptInput(
-                category=project.category,
-                style=data.style,
-                aspect_ratio=data.aspect_ratio,
-                product_type=data.product_type,
-                description=project.description,
-                background=data.background,
-                lighting=data.lighting,
-                model_gender=data.model_gender,
-                model_appearance=data.model_appearance,
-                pose=data.pose,
-            )
+        base = PromptInput(
+            category=project.category,
+            style=data.style,
+            aspect_ratio=data.aspect_ratio,
+            product_type=data.product_type,
+            description=project.description,
+            background=data.background,
+            lighting=data.lighting,
+            model_gender=data.model_gender,
+            model_appearance=data.model_appearance,
+            pose=data.pose,
         )
+        # A different scene for each variation, and new picks on every click.
+        options = scene_options(data.style, project.category, base.uses_model)
+        scenes = random.sample(options, data.variations) if options else [None] * data.variations
+        prompts = [build_prompt(replace(base, scene=scene)) for scene in scenes]
         rows = [
             GeneratedImage(
                 project_id=project.id,
@@ -66,7 +70,7 @@ class GenerationService:
                 prompt=prompt,
                 settings=settings,
             )
-            for _ in range(data.variations)
+            for prompt in prompts
         ]
         self.generations.add_all(rows)
         self.db.commit()

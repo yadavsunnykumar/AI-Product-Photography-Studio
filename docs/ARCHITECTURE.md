@@ -61,3 +61,6 @@ after the timeout). Move to a task queue before scaling out.
 - Phase 4: before/after comparison, approval before download, full studio settings.
 - Not built yet: product segmentation, similarity checks, automatic category detection.
 - Phase 5: deleting a project must also delete its stored files; database cascades do not.
+
+### Scenes
+Every style except white background has a pool of set ideas in `app/ai/prompts.py`. Each variation gets a different one, so it has its own prompt and its own provider call. Retry reuses the stored prompt. An explicit `background` setting replaces the scene.

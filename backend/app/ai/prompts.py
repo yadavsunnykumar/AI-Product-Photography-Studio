@@ -42,7 +42,7 @@ TEMPLATES = {
 }
 
 STYLES = {
-    Style.STUDIO: "Professional studio photography on a clean seamless backdrop.",
+    Style.STUDIO: "Professional studio photography with a crafted, art-directed set.",
     Style.WHITE_BACKGROUND: "E-commerce listing photograph on a pure white (#FFFFFF) background "
     "with a soft contact shadow, product centred and fully visible, no props.",
     Style.LUXURY: "Luxury campaign photography with rich, restrained surfaces and elegant light.",
@@ -52,6 +52,76 @@ STYLES = {
     "text or mastheads.",
     Style.MODEL: "Catalogue model photography.",
 }
+
+
+# Set ideas, so results are not all the same plain backdrop. "place" suits worn or draped
+# products; "tabletop" suits small products shown on their own.
+SCENES = {
+    Style.STUDIO: {
+        "place": [
+            "a sculptural set of tall arches in warm terracotta plaster",
+            "layered paper curves in soft tones that contrast with the product",
+            "geometric plinths and steps under a single dramatic shaft of light",
+            "flowing translucent fabric caught mid-movement, softly backlit",
+        ],
+        "tabletop": [
+            "stacked stone plinths in front of a soft gradient wall with a crisp shadow",
+            "rippled water-textured glass with gentle caustic light",
+            "a curved plaster niche with a warm pool of light",
+            "folded coloured paper forming bold geometric planes",
+        ],
+    },
+    Style.LUXURY: {
+        "place": [
+            "a heritage palace courtyard with carved sandstone arches at golden hour",
+            "a grand marble staircase with brass details and candlelight far behind",
+            "a jewel-toned velvet salon with antique mirrors and soft window light",
+            "a moonlit terrace overlooking a lake, with warm lantern glow",
+        ],
+        "tabletop": [
+            "dark veined marble with draped silk and a narrow beam of golden light",
+            "an antique carved wooden tray with scattered petals and warm bokeh",
+            "black mirrored acrylic with deep reflections and fine rim light",
+            "raw travertine and brushed brass with long evening shadows",
+        ],
+    },
+    Style.LIFESTYLE: {
+        "place": [
+            "a sunlit haveli balcony with flowering bougainvillea",
+            "a festive home with marigold garlands and glowing diyas in the background",
+            "a leafy garden cafe with dappled morning light",
+            "a colourful old-city street with painted doors, softly blurred",
+        ],
+        "tabletop": [
+            "a wooden dressing table by a window, with linen and fresh flowers",
+            "a festive table with marigolds and diyas softly out of focus",
+            "a weathered stone ledge in a garden with leaf shadows",
+            "a cafe table with a ceramic cup and morning sun, softly blurred",
+        ],
+    },
+    Style.EDITORIAL: {
+        "place": [
+            "a bold single-colour architectural space with hard sunlight and graphic shadows",
+            "desert dunes under a deep blue sky",
+            "a stepwell with repeating stone geometry",
+            "a minimalist gallery with one oversized abstract sculpture",
+        ],
+        "tabletop": [
+            "saturated colour blocks with hard directional shadows",
+            "sculpted sand with a low raking sun",
+            "a surreal floating arrangement of smooth stones and arches",
+            "textured concrete crossed by a sharp band of coloured light",
+        ],
+    },
+}
+SCENES[Style.MODEL] = SCENES[Style.STUDIO]
+
+
+def scene_options(style: Style, category: str, uses_model: bool) -> list[str]:
+    pools = SCENES.get(style)
+    if not pools:
+        return []
+    return pools["place" if uses_model or category == "clothing" else "tabletop"]
 
 
 @dataclass(frozen=True)
@@ -66,6 +136,7 @@ class PromptInput:
     model_gender: ModelGender | None = None
     model_appearance: str | None = None
     pose: str | None = None
+    scene: str | None = None
 
     @property
     def uses_model(self) -> bool:
@@ -93,6 +164,12 @@ def build_prompt(data: PromptInput) -> str:
         lines.append("Show the product only, without any person.")
     if data.background and data.style != Style.WHITE_BACKGROUND:
         lines.append(f"Background: {data.background}.")
+    elif data.scene:
+        lines.append(
+            f"Scene: {data.scene}. Make the setting imaginative and rich in depth. Props must "
+            "not cover the product or look like part of it. Keep the light on the product "
+            "neutral, so the scene does not tint its true colours."
+        )
     if data.lighting:
         lines.append(f"Lighting: {data.lighting}.")
     if data.description:
